@@ -5,7 +5,7 @@ open [Agent Skills format](https://agentskills.io/specification).
 
 | Skill | What it does |
 | --- | --- |
-| [crayon-drawing](skills/crayon-drawing/SKILL.md) | Draws how something works as a crayon storyboard, built as one self-contained HTML page. |
+| [infographic](skills/infographic/SKILL.md) | Shows how something works, or what a pull request does, as a step flow of flat icons and arrows in one self-contained HTML page, and attaches it to the pull request. |
 
 The example in `templates/` is an authoring template, not something installed
 into your agent.
@@ -40,10 +40,10 @@ To pin an installation, append `@<tag-or-commit>` to the Git source.
 
 The [`skills` CLI](https://github.com/vercel-labs/skills) installs skills from
 this collection into Claude Code, Codex, Cursor and other agents. For example,
-to install crayon-drawing for Claude Code in every project:
+to install infographic for Claude Code in every project:
 
 ```sh
-npx skills add scowalt/skills --skill crayon-drawing --agent claude-code --global
+npx skills add scowalt/skills --skill infographic --agent claude-code --global
 ```
 
 Run `npx skills update` to get newer versions. Each skill lists what it needs,

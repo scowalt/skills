@@ -12,7 +12,7 @@ import unittest
 from scripts.validate_skills import ROOT
 
 
-SKILL = ROOT / "skills" / "crayon-drawing"
+SKILL = ROOT / "skills" / "infographic"
 EXAMPLE = (SKILL / "assets" / "example.scene.html").read_text()
 HAS_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
 # Git hooks set GIT_DIR and friends, which would point git in the tests at this repository.
@@ -39,54 +39,54 @@ def run(script, *args, env=None, cwd=None):
     return subprocess.run(command, capture_output=True, text=True, env=env, cwd=cwd, timeout=180)
 
 
-class CrayonTestCase(unittest.TestCase):
+class InfographicTestCase(unittest.TestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
-    def write_scene(self, body, name="drawing.scene.html"):
+    def write_scene(self, body, name="flow.scene.html"):
         scene = self.root / name
         scene.write_text(body)
         return scene
 
 
-class BuildTests(CrayonTestCase):
+class BuildTests(InfographicTestCase):
     def test_example_builds_into_one_page(self):
         result = run("build.py", self.write_scene(EXAMPLE))
-        page = self.root / "drawing.html"
+        page = self.root / "flow.html"
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(str(page), result.stdout.strip())
         html = page.read_text()
         self.assertTrue(html.startswith("<!doctype html>"))
-        for asset in ("crayon.css", "crayon.js"):
+        for asset in ("infographic.css", "infographic.js"):
             self.assertIn((SKILL / "assets" / asset).read_text(), html)
-        self.assertIn('data-draw="snap"', html)
+        self.assertIn('data-icon="phone"', html)
 
     def test_output_path_can_be_given(self):
-        scene = self.write_scene("<script>crayon.draw({});</script>", name="drawing.html")
+        scene = self.write_scene('<ol class="flow"></ol>', name="flow.html")
         page = self.root / "page.html"
         self.assertEqual(0, run("build.py", scene, page).returncode)
         self.assertTrue(page.is_file())
 
     def test_scene_name_or_output_path_is_required(self):
-        result = run("build.py", self.write_scene("<script>crayon.draw({});</script>", name="drawing.html"))
+        result = run("build.py", self.write_scene('<ol class="flow"></ol>', name="flow.html"))
         self.assertIn("Name the scene", result.stderr)
 
     def test_full_document_is_refused(self):
-        result = run("build.py", self.write_scene("<html><body><script>crayon.draw({});</script></body></html>"))
+        result = run("build.py", self.write_scene('<html><body><ol class="flow"></ol></body></html>'))
         self.assertIn("must be a fragment", result.stderr)
 
     def test_scene_that_never_draws_is_refused(self):
-        result = run("build.py", self.write_scene('<div class="board"></div>'))
-        self.assertIn("never calls crayon.draw", result.stderr)
+        result = run("build.py", self.write_scene('<div class="infographic"></div>'))
+        self.assertIn("has no <ol class=\"flow\">", result.stderr)
 
 
-class CheckTests(CrayonTestCase):
+class CheckTests(InfographicTestCase):
     def setUp(self):
         super().setUp()
         run("build.py", self.write_scene(EXAMPLE))
-        self.page = self.root / "drawing.html"
+        self.page = self.root / "flow.html"
 
     def check_outside_bb(self):
         env = {key: value for key, value in os.environ.items() if not key.startswith("BB_")}
@@ -112,10 +112,21 @@ class CheckTests(CrayonTestCase):
         shots = [Path(line.strip()) for line in result.stdout.splitlines() if line.endswith(".jpg")]
         self.assertEqual(["desktop-1.jpg", "phone-1.jpg"], [shot.name for shot in shots])
         self.assertTrue(all(shot.is_file() for shot in shots))
-        self.assertTrue((self.root / "drawing.png").read_bytes().startswith(b"\x89PNG"))
+        self.assertTrue((self.root / "flow.png").read_bytes().startswith(b"\x89PNG"))
+
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "needs Playwright: uv run --locked --with playwright python -m unittest")
+    def test_unknown_icons_and_crowded_steps_are_listed(self):
+        steps = "".join(f'<li class="step"><div class="icons"><i data-icon="{icon}"></i></div><h3>Unbreakablewordhere</h3></li>' for icon in ["phone"] * 7 + ["unicorn"])
+        run("build.py", self.write_scene(f'<div class="infographic"><ol class="flow">{steps}</ol></div>'))
+        result = self.check_outside_bb()
+        if "couldn't start" in result.stderr:
+            self.skipTest(result.stderr)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('unknown icon "unicorn"', result.stdout)
+        self.assertIn('at 710px, "Unbreakablewordhere" spills out of its box', result.stdout)
 
 
-class AttachTestCase(CrayonTestCase):
+class AttachTestCase(InfographicTestCase):
     def setUp(self):
         super().setUp()
         self.repo = self.root / "repo"
@@ -161,19 +172,19 @@ class GitHubAttachTests(AttachTestCase):
         self.assertIn("No pull request found", result.stdout)
         self.assertEqual(1, len(self.calls()))
 
-    def test_drawing_is_uploaded_at_the_end_of_the_description(self):
+    def test_image_is_uploaded_at_the_end_of_the_description(self):
         result = self.attach_to("What changed.")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(self.URL, result.stdout.strip())
         edit = self.calls()[-1]
         self.assertEqual(["pr", "edit", self.URL, "--body-file", "-", "--attach", str(self.png)], edit["args"])
         self.assertEqual(
-            f"What changed.\n\n<!-- crayon-drawing:flow -->\n![flow]({self.png})\n<!-- /crayon-drawing:flow -->\n",
+            f"What changed.\n\n<!-- infographic:flow -->\n![flow]({self.png})\n<!-- /infographic:flow -->\n",
             edit["stdin"],
         )
 
-    def test_revision_replaces_the_earlier_drawing(self):
-        earlier = "Intro.\n\n<!-- crayon-drawing:flow -->\n![flow](https://github.com/user-attachments/assets/1)\n<!-- /crayon-drawing:flow -->\nMore words."
+    def test_revision_replaces_the_earlier_image(self):
+        earlier = "Intro.\n\n<!-- infographic:flow -->\n![flow](https://github.com/user-attachments/assets/1)\n<!-- /infographic:flow -->\nMore words."
         revision = self.root / "flow-v2.png"
         revision.write_bytes(b"\x89PNG2")
         self.assertEqual(0, self.attach_to(earlier, revision).returncode)
@@ -184,7 +195,7 @@ class GitHubAttachTests(AttachTestCase):
     def test_explicit_pull_request_is_passed_to_gh(self):
         self.attach_to("", None, self.URL)
         self.assertEqual(["pr", "view", self.URL], self.calls()[0]["args"][:3])
-        self.assertTrue(self.calls()[-1]["stdin"].startswith("<!-- crayon-drawing:flow -->"))
+        self.assertTrue(self.calls()[-1]["stdin"].startswith("<!-- infographic:flow -->"))
 
     def test_only_pngs_are_attached(self):
         page = self.root / "flow.html"
@@ -264,7 +275,7 @@ class GiteaAttachTests(AttachTestCase):
             f"preferences:\n    editor: false\n"
         )
 
-    def test_drawing_is_uploaded_at_the_end_of_the_description(self):
+    def test_image_is_uploaded_at_the_end_of_the_description(self):
         result = self.attach()
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(self.pull["html_url"], result.stdout.strip())
@@ -272,18 +283,18 @@ class GiteaAttachTests(AttachTestCase):
         self.assertIn(b'name="attachment"; filename="flow.png"', asset["upload"])
         self.assertIn(b"\x89PNG", asset["upload"])
         self.assertEqual(
-            f"What changed.\n\n<!-- crayon-drawing:flow -->\n![flow]({asset['browser_download_url']})\n<!-- /crayon-drawing:flow -->\n",
+            f"What changed.\n\n<!-- infographic:flow -->\n![flow]({asset['browser_download_url']})\n<!-- /infographic:flow -->\n",
             self.pull["body"],
         )
 
-    def test_revision_replaces_the_earlier_drawing_and_its_attachment(self):
+    def test_revision_replaces_the_earlier_image_and_its_attachment(self):
         self.attach()
         revision = self.root / "flow-v2.png"
         revision.write_bytes(b"\x89PNG2")
         self.assertEqual(0, self.attach(revision).returncode)
         [asset] = self.state["assets"]
         self.assertIn(b'filename="flow-v2.png"', asset["upload"])
-        self.assertEqual(1, self.pull["body"].count("<!-- crayon-drawing:flow -->"))
+        self.assertEqual(1, self.pull["body"].count("<!-- infographic:flow -->"))
         self.assertIn(asset["browser_download_url"], self.pull["body"])
 
     def test_pull_request_can_be_given_by_url(self):

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Check a built crayon page in a headless browser.
+"""Check a built infographic page in a headless browser.
 
 Usage: check.py PAGE.html
 
-Lists drawings that failed, text that runs outside its picture or overlaps other
-text, and a page wider than its column. Then saves screenshots at desktop (710px,
-bb's chat column) and phone (360px) widths and prints their paths, and saves the
-whole page at desktop width as PAGE.png beside the page.
+Lists unknown icons, words that run outside their step or picture, text in a
+picture that overlaps other text, and a page wider than its column. Then saves
+screenshots at desktop (710px, bb's chat column) and phone (360px) widths and
+prints their paths, and saves the whole page at desktop width as PAGE.png
+beside the page.
 Exits 1 when it lists problems. In a bb thread it uses a temporary, signed-out
 bb browser on the thread's host; anywhere else it uses Playwright for Python.
 """
@@ -22,19 +23,26 @@ from pathlib import Path
 BB = os.environ.get("BB_CLI") or "bb"
 DESKTOP, PHONE, SHOT_HEIGHT, MAX_SHOTS = 710, 360, 900, 6
 
+# Boxes whose words or icons spill out of them. Runs at both widths, since the steps stack on a phone.
+OVERFLOW = """() => [...document.querySelectorAll(".step, .step .icons, .later li, .note")]
+  .filter((box) => box.scrollWidth > box.clientWidth + 1)
+  .map((box) => `at ${innerWidth}px, "${box.closest(".step, li, .note").textContent.trim().replace(/\\s+/g, " ").slice(0, 40)}" spills out of its box`)"""
+PHONE_CHECK = f"() => ({{ width: document.documentElement.scrollWidth, problems: ({OVERFLOW})() }})"
+
 # Runs in the page, laid out like bb's chat frame (no body margin or scrollbar). Text boxes are compared by
 # their middle half, so stacked lines don't count as overlapping.
 CHECK = """async () => {
   document.body.style.margin = "0";
   document.documentElement.style.scrollbarWidth = "none";
-  const late = new Promise((done) => setTimeout(() => done({ errors: ["the drawings never finished; does the scene call crayon.draw?"] }), 10000));
-  const missing = Promise.resolve({ errors: ["crayon.js isn't on the page; build it with scripts/build.py"] });
-  const ready = await Promise.race([window.crayonReady || missing, late]);
+  const late = new Promise((done) => setTimeout(() => done({ errors: ["the icons never finished; was the page built with scripts/build.py?"] }), 10000));
+  const missing = Promise.resolve({ errors: ["infographic.js isn't on the page; build it with scripts/build.py"] });
+  const ready = await Promise.race([window.infographicReady || missing, late]);
   const problems = [...ready.errors];
   const middle = (r) => ({ left: r.left, right: r.right, top: r.top + r.height / 4, bottom: r.bottom - r.height / 4 });
-  for (const svg of document.querySelectorAll("svg[data-draw]")) {
-    const name = svg.dataset.draw, pic = svg.getBoundingClientRect();
-    const texts = [...svg.querySelectorAll("text:not([data-crayon-error])")].filter((t) => t.textContent.trim());
+  problems.push(...__OVERFLOW__());
+  document.querySelectorAll(".step svg.pic").forEach((svg, n) => {
+    const name = svg.getAttribute("aria-label") || `picture ${n + 1}`, pic = svg.getBoundingClientRect();
+    const texts = [...svg.querySelectorAll("text")].filter((t) => t.textContent.trim());
     const boxes = texts.map((t) => t.getBoundingClientRect());
     texts.forEach((t, i) => {
       const r = boxes[i];
@@ -47,15 +55,12 @@ CHECK = """async () => {
         if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)
           problems.push(`${name}: "${texts[i].textContent}" overlaps "${texts[j].textContent}"`);
       }
-  }
+  });
   if (document.documentElement.scrollWidth > innerWidth + 1) problems.push(`the page is wider than its ${innerWidth}px column`);
   const notes = [];
-  if (document.fonts && !document.fonts.check('16px "Patrick Hand"'))
-    notes.push("the handwriting fonts didn't load, so the page used fallback fonts");
   return { height: Math.ceil(document.body.getBoundingClientRect().height), problems, notes };
-}"""
+}""".replace("__OVERFLOW__", f"({OVERFLOW})")
 
-PAGE_WIDTH = "() => document.documentElement.scrollWidth"
 UV = "uv run --no-project --with playwright"
 NO_PLAYWRIGHT = f"""Outside a bb thread, this check runs in Playwright for Python, which isn't installed here. Run it through uv:
   {UV} python {Path(__file__).resolve()} PAGE.html
@@ -90,39 +95,42 @@ class BbBrowser:
         return data
 
     def check(self, uri):
-        text = self.run(f"""const p = await browser.getPage("crayon-check");
+        text = self.run(f"""const p = await browser.getPage("infographic-check");
 await p.setViewport({{ width: {DESKTOP}, height: {SHOT_HEIGHT} }});
 await p.goto({json.dumps(uri)});
-console.log("CRAYON " + JSON.stringify(await p.evaluate({CHECK})));
+console.log("INFOGRAPHIC " + JSON.stringify(await p.evaluate({CHECK})));
 undefined""").get("text", "")
-        line = next((l for l in text.splitlines() if l.startswith("CRAYON ")), None)
+        line = next((l for l in text.splitlines() if l.startswith("INFOGRAPHIC ")), None)
         if not line:
             sys.exit(f"The page check printed nothing:\n{text}")
-        return json.loads(line.removeprefix("CRAYON "))
+        return json.loads(line.removeprefix("INFOGRAPHIC "))
 
     def shoot(self, path, top, height):
         clip = {"x": 0, "y": top, "width": DESKTOP, "height": height}
-        data = self.run(f"""const p = await browser.getPage("crayon-check");
+        data = self.run(f"""const p = await browser.getPage("infographic-check");
 await p.shot({{ clip: {json.dumps(clip)}, maxEdge: 960, quality: 70 }});
 undefined""")
         shutil.copy(data["images"][0]["path"], path)
 
     def png(self, path, height):
         clip = {"x": 0, "y": 0, "width": DESKTOP, "height": height}
-        self.run(f"""const p = await browser.getPage("crayon-check");
+        self.run(f"""const p = await browser.getPage("infographic-check");
 await p.screenshot({{ path: {json.dumps(str(path))}, type: "png", clip: {json.dumps(clip)}, captureBeyondViewport: true }});
 undefined""")
 
     def phone(self, path):
-        """Screenshots the page at phone width and returns how wide the page is there."""
-        data = self.run(f"""const p = await browser.getPage("crayon-check");
+        """Screenshots the page at phone width and returns how wide the page is there and what spills out."""
+        data = self.run(f"""const p = await browser.getPage("infographic-check");
 await p.setViewport({{ width: {PHONE}, height: 800 }});
 await new Promise((done) => setTimeout(done, 300));
-console.log("CRAYON " + JSON.stringify(await p.evaluate({PAGE_WIDTH})));
+console.log("INFOGRAPHIC " + JSON.stringify(await p.evaluate({PHONE_CHECK})));
 await p.shot({{ maxEdge: 960, quality: 70 }});
 undefined""")
         shutil.copy(data["images"][0]["path"], path)
-        return next((int(l.split()[1]) for l in data.get("text", "").splitlines() if l.startswith("CRAYON ")), PHONE)
+        line = next((l for l in data.get("text", "").splitlines() if l.startswith("INFOGRAPHIC ")), None)
+        if not line:
+            sys.exit(f"The phone check printed nothing:\n{data.get('text', '')}")
+        return json.loads(line.removeprefix("INFOGRAPHIC "))
 
     def close(self):
         subprocess.run([BB, "browser-automation", "close", self.session, "--json"], capture_output=True, timeout=60)
@@ -161,12 +169,12 @@ class PlaywrightBrowser:
         self.page.screenshot(path=path, clip=clip, full_page=True, type="png")
 
     def phone(self, path):
-        """Screenshots the page at phone width and returns how wide the page is there."""
+        """Screenshots the page at phone width and returns how wide the page is there and what spills out."""
         self.page.set_viewport_size({"width": PHONE, "height": 800})
         self.page.wait_for_timeout(300)
-        width = self.page.evaluate(PAGE_WIDTH)
+        report = self.page.evaluate(PHONE_CHECK)
         self.page.screenshot(path=path, type="jpeg", quality=70)
-        return width
+        return report
 
     def close(self):
         self.browser.close()
@@ -179,7 +187,7 @@ def main(args):
     page = Path(args[0]).resolve()
     if not page.is_file():
         sys.exit(f"{page} doesn't exist; build the scene first.")
-    out = Path(os.environ.get("BB_THREAD_STORAGE") or tempfile.gettempdir()) / "crayon-check" / page.stem
+    out = Path(os.environ.get("BB_THREAD_STORAGE") or tempfile.gettempdir()) / "infographic-check" / page.stem
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
 
@@ -192,7 +200,9 @@ def main(args):
             browser.shoot(shots[-1], top, min(SHOT_HEIGHT, report["height"] - top))
         browser.png(page.with_suffix(".png"), report["height"])
         shots.append(out / "phone-1.jpg")
-        if browser.phone(shots[-1]) > PHONE + 1:
+        phone = browser.phone(shots[-1])
+        report["problems"] += phone["problems"]
+        if phone["width"] > PHONE + 1:
             report["problems"].append(f"the page is wider than a {PHONE}px phone")
     finally:
         browser.close()
