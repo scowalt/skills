@@ -13,7 +13,8 @@
 .icon{width:64px;height:64px;flex:none;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
 .icon .f{fill:color-mix(in srgb,currentColor 13%,#fff)}
 .icon .s{fill:currentColor;stroke:none}
-.icons .icon-arrow{width:28px;color:#9aa3b5}
+.icons:has(.icon+.icon) .icon{width:48px;height:48px}
+.icons .icon-arrow{width:24px;color:#9aa3b5}
 .step svg.pic{display:block;width:100%;height:auto}
 .step svg text{font:600 12px Inter,"Segoe UI",system-ui,sans-serif;fill:var(--ink);stroke:none}
 .step h3{margin:10px 0 4px;font-size:16px;line-height:1.25;color:var(--ink)}
