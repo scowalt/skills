@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Attach a drawing's PNG to a pull request's description on GitHub or Gitea.
+"""Attach an infographic's PNG to a pull request's description on GitHub or Gitea.
 
 Usage: attach.py PNG [PR]
 
@@ -7,7 +7,7 @@ PR is a pull request number or URL, and defaults to the pull request for the
 current branch. The forge is the PR URL's host, or else the host of the current
 branch's remote. GitHub goes through gh 2.102 or later, whose `gh pr edit
 --attach` uploads the PNG the way dragging it into the description does. Gitea
-goes through the API, as the tea login for that server. Attaching a drawing
+goes through the API, as the tea login for that server. Attaching an image
 again, or a revision of it (NAME-v2.png), replaces the earlier one in place.
 Prints the pull request's URL, or says there is no pull request and exits 0.
 """
@@ -28,9 +28,9 @@ def run(*args, stdin=None):
     return subprocess.run(args, input=stdin, capture_output=True, text=True)
 
 
-def with_drawing(body, name, image):
-    """Returns BODY with the drawing NAME shown as IMAGE, replacing an earlier version of it."""
-    start, end = f"<!-- crayon-drawing:{name} -->", f"<!-- /crayon-drawing:{name} -->"
+def with_image(body, name, image):
+    """Returns BODY with the image NAME shown as IMAGE, replacing an earlier version of it."""
+    start, end = f"<!-- infographic:{name} -->", f"<!-- /infographic:{name} -->"
     block = f"{start}\n{image}\n{end}"
     earlier = re.compile(re.escape(start) + ".*?" + re.escape(end), re.S)
     if earlier.search(body):
@@ -93,7 +93,7 @@ def attach_github(png, name, target):
         sys.exit(f"gh pr view failed: {message}")
     url, body = found.stdout.split("\n", 1)
     # gh rewrites this local path to the uploaded image's URL.
-    body = with_drawing(body.removesuffix("\n"), name, f"![{name}]({png})")
+    body = with_image(body.removesuffix("\n"), name, f"![{name}]({png})")
     edited = run("gh", "pr", "edit", url, "--body-file", "-", "--attach", str(png), stdin=body)
     if edited.returncode:
         message = (edited.stderr or edited.stdout).strip()
@@ -138,7 +138,7 @@ class Gitea:
 
 def attach_gitea(png, name, target, login, repo):
     if not login.get("token"):
-        sys.exit(f"tea's login for {login['url']} has no token in its config, so the drawing can't be uploaded.")
+        sys.exit(f"tea's login for {login['url']} has no token in its config, so the image can't be uploaded.")
     gitea = Gitea(login, repo)
     if target:
         pull = gitea.call("GET", f"/pulls/{target[0].rstrip('/').split('/')[-1]}")
@@ -150,9 +150,9 @@ def attach_gitea(png, name, target, login, repo):
     index = pull["number"]
     asset = gitea.call("POST", f"/issues/{index}/assets", files={"attachment": (png.name, png.read_bytes())})
     body = pull.get("body") or ""
-    gitea.call("PATCH", f"/pulls/{index}", {"body": with_drawing(body, name, f"![{name}]({asset['browser_download_url']})")})
-    # Gitea lists every attachment under the description, so remove the one this drawing replaced.
-    earlier = re.search(f"<!-- crayon-drawing:{re.escape(name)} -->\n!\\[[^]]*\\]\\(([^)]+)\\)", body)
+    gitea.call("PATCH", f"/pulls/{index}", {"body": with_image(body, name, f"![{name}]({asset['browser_download_url']})")})
+    # Gitea lists every attachment under the description, so remove the one this image replaced.
+    earlier = re.search(f"<!-- infographic:{re.escape(name)} -->\n!\\[[^]]*\\]\\(([^)]+)\\)", body)
     for old in gitea.call("GET", f"/issues/{index}/assets") if earlier else []:
         if old["browser_download_url"] == earlier.group(1):
             gitea.call("DELETE", f"/issues/{index}/assets/{old['id']}")
@@ -178,7 +178,7 @@ def main(args):
     login = next((login for login in tea_logins() if urllib.parse.urlsplit(login.get("url", "")).hostname == host), None)
     if login:
         return attach_gitea(png, name, target, login, repo)
-    sys.exit(f"{host} is neither GitHub nor a Gitea server tea is logged in to, so the drawing wasn't attached.")
+    sys.exit(f"{host} is neither GitHub nor a Gitea server tea is logged in to, so the image wasn't attached.")
 
 
 if __name__ == "__main__":
