@@ -3,7 +3,8 @@
 
 Usage: build.py SCENE [OUT]
 
-SCENE is an HTML fragment: a .infographic block with an <ol class="flow"> of steps.
+SCENE is an HTML fragment: one .infographic block, holding Before and After lanes,
+a flow of steps, or markup of its own with a <style> element.
 OUT defaults to SCENE with ".scene.html" replaced by ".html". Prints OUT.
 """
 
@@ -27,8 +28,8 @@ def main(args):
     lowered = body.lower()
     if "<html" in lowered or "<head" in lowered or "<body" in lowered:
         sys.exit(f"{scene} must be a fragment: the .infographic block, without <html>, <head> or <body>.")
-    if 'class="flow"' not in body:
-        sys.exit(f'{scene} has no <ol class="flow"> of steps, so nothing would be shown.')
+    if 'class="infographic"' not in body:
+        sys.exit(f'{scene} has no <div class="infographic"> block, so nothing would be shown.')
     css = (ASSETS / "infographic.css").read_text()
     js = (ASSETS / "infographic.js").read_text()
     out.write_text(

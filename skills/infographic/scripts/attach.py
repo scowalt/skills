@@ -7,8 +7,9 @@ PR is a pull request number or URL, and defaults to the pull request for the
 current branch. The forge is the PR URL's host, or else the host of the current
 branch's remote. GitHub goes through gh 2.102 or later, whose `gh pr edit
 --attach` uploads the PNG the way dragging it into the description does. Gitea
-goes through the API, as the tea login for that server. Attaching an image
-again, or a revision of it (NAME-v2.png), replaces the earlier one in place.
+goes through the API, as the tea login for that server. A description shows
+one infographic: attaching another, whatever its file name, replaces the
+earlier one in place.
 Prints the pull request's URL, or says there is no pull request and exits 0.
 """
 
@@ -28,14 +29,22 @@ def run(*args, stdin=None):
     return subprocess.run(args, input=stdin, capture_output=True, text=True)
 
 
-def with_image(body, name, image):
-    """Returns BODY with the image NAME shown as IMAGE, replacing an earlier version of it."""
-    start, end = f"<!-- infographic:{name} -->", f"<!-- /infographic:{name} -->"
-    block = f"{start}\n{image}\n{end}"
-    earlier = re.compile(re.escape(start) + ".*?" + re.escape(end), re.S)
-    if earlier.search(body):
-        return earlier.sub(lambda _: block, body, count=1)
-    return f"{body.rstrip()}\n\n{block}\n" if body.strip() else f"{block}\n"
+# An infographic in a description. Older versions of this script named it: <!-- infographic:NAME -->.
+BLOCK = re.compile(r"<!-- infographic(?::[^>]*)? -->.*?<!-- /infographic(?::[^>]*)? -->(\n?)", re.S)
+
+
+def with_image(body, image):
+    """Returns BODY showing IMAGE as its one infographic, in place of any earlier ones."""
+    block = f"<!-- infographic -->\n{image}\n<!-- /infographic -->"
+    earlier = BLOCK.search(body)
+    if not earlier:
+        return f"{body.rstrip()}\n\n{block}\n" if body.strip() else f"{block}\n"
+    return BLOCK.sub(lambda match: block + match.group(1) if match.start() == earlier.start() else "", body)
+
+
+def earlier_images(body):
+    """The URLs of the images in BODY's earlier infographics."""
+    return [url for match in BLOCK.finditer(body) for url in re.findall(r"!\[[^]]*\]\(([^)]+)\)", match.group(0))]
 
 
 def no_pull_request(why):
@@ -93,7 +102,7 @@ def attach_github(png, name, target):
         sys.exit(f"gh pr view failed: {message}")
     url, body = found.stdout.split("\n", 1)
     # gh rewrites this local path to the uploaded image's URL.
-    body = with_image(body.removesuffix("\n"), name, f"![{name}]({png})")
+    body = with_image(body.removesuffix("\n"), f"![{name}]({png})")
     edited = run("gh", "pr", "edit", url, "--body-file", "-", "--attach", str(png), stdin=body)
     if edited.returncode:
         message = (edited.stderr or edited.stdout).strip()
@@ -150,11 +159,11 @@ def attach_gitea(png, name, target, login, repo):
     index = pull["number"]
     asset = gitea.call("POST", f"/issues/{index}/assets", files={"attachment": (png.name, png.read_bytes())})
     body = pull.get("body") or ""
-    gitea.call("PATCH", f"/pulls/{index}", {"body": with_image(body, name, f"![{name}]({asset['browser_download_url']})")})
-    # Gitea lists every attachment under the description, so remove the one this image replaced.
-    earlier = re.search(f"<!-- infographic:{re.escape(name)} -->\n!\\[[^]]*\\]\\(([^)]+)\\)", body)
+    gitea.call("PATCH", f"/pulls/{index}", {"body": with_image(body, f"![{name}]({asset['browser_download_url']})")})
+    # Gitea lists every attachment under the description, so remove the ones this image replaced.
+    earlier = earlier_images(body)
     for old in gitea.call("GET", f"/issues/{index}/assets") if earlier else []:
-        if old["browser_download_url"] == earlier.group(1):
+        if old["browser_download_url"] in earlier:
             gitea.call("DELETE", f"/issues/{index}/assets/{old['id']}")
     print(pull["html_url"])
     return 0
