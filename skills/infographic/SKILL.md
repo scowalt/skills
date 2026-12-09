@@ -7,7 +7,7 @@ compatibility: Needs Python 3.9 or later. The check step uses a temporary, signe
 
 # Infographic
 
-The page style, icons, build and check already exist in this skill. Write only the scene: a title, the lanes or steps and their words, and which icons they show. `<skill>` below is this skill's directory, and `<dir>` is where infographics go: `$BB_THREAD_STORAGE/reports` in a bb thread, otherwise `/tmp/infographic`.
+The page style, icons, build and check already exist in this skill. Write only the scene: a title, the lanes or steps and their words, and which icons they show. `<skill>` below is this skill's directory, and `<dir>` is where infographics go: `$BB_THREAD_STORAGE/reports` in a bb thread, otherwise `/tmp/infographic`. A subagent writes to the folder its brief names, because its own `$BB_THREAD_STORAGE` belongs to its thread, not the parent's.
 
 ## Steps
 
@@ -19,7 +19,7 @@ The page style, icons, build and check already exist in this skill. Write only t
    - **Numbers**, rarely, when the change is a measured difference: one headline contrast, such as 12 s → 2 s. Define every number, mark rough ones with "~", and label made-up inputs as examples.
 3. **Scene.** Write `<dir>/<name>.scene.html` in the format below. [assets/compare.scene.html](assets/compare.scene.html) and [assets/flow.scene.html](assets/flow.scene.html) are complete scenes to start from.
 4. **Build.** `python3 <skill>/scripts/build.py <dir>/<name>.scene.html` writes `<name>.html` beside the scene: one self-contained page.
-5. **Check.** `timeout 580 python3 <skill>/scripts/check.py <dir>/<name>.html`. It lists problems at desktop and phone width: unknown icons, scene mistakes, words or icons that spill out of any box, words that overlap other words or an icon, picture words that leave the picture or show smaller than 11px, and a page wider than its column. It prints screenshots of the whole page at both widths and saves it as `<dir>/<name>.png`. Outside bb it runs in Playwright; when that isn't installed, run `timeout 580 uv run --no-project --with playwright python <skill>/scripts/check.py <dir>/<name>.html` instead. Fix every listed problem. Then open every screenshot and fix whatever reads wrong, using the rules under **Picture**. Rebuild and check until the list is empty and the screenshots read right.
+5. **Check.** `timeout 580 python3 <skill>/scripts/check.py <dir>/<name>.html`. It lists problems at desktop and phone width: unknown icons, scene mistakes, words or icons that spill out of any box, words that overlap other words or an icon, picture words that leave the picture or show smaller than 11px, and a page wider than its column. It prints screenshots of the whole page at both widths and saves it as `<dir>/<name>.png`. Outside bb it runs in Playwright; when that isn't installed, run `timeout 580 uv run --no-project --with playwright python <skill>/scripts/check.py <dir>/<name>.html` instead. Fix every listed problem. Then open every screenshot and fix whatever reads wrong, using the rules under **Picture**. Rebuild and check until the list is empty and the screenshots read right. Leave the `previewDirective` line it prints out of your reply: that browser closes when the check ends.
 6. **Show.** In a bb thread, put `::inline-vis{source="thread-storage" file="reports/<name>.html"}` in the final reply. Elsewhere, give the page's path, and open it in the user's browser when the agent runs on their machine (`open` on macOS, `xdg-open` on Linux).
 7. **Pull request.** When this thread has a pull request on GitHub or Gitea, attach the finished infographic to its description: `python3 <skill>/scripts/attach.py <dir>/<name>.png`. Run it in the thread's checkout, where it finds the pull request for the current branch; for a pull request on another branch or repository, pass its number or URL as a second argument. It works out the forge from the pull request's URL or the branch's remote, uploads the PNG as dragging it into the description would, and prints the pull request's URL. A description shows one infographic: the first attach adds it at the end, and every later attach replaces it in place, whatever the file is called. On GitHub it uses `gh pr edit --attach`; on Gitea it uses the API with tea's login for that server. When it reports no pull request, skip this step. When it reports a host that is neither GitHub nor a Gitea server tea is logged in to, tell the user that the infographic wasn't attached and why.
 
@@ -61,6 +61,7 @@ A scene is an HTML fragment: one `.infographic` block. Each lane is a `section` 
 
 - Colour means state, never order. Give each `.stop` and `.result` its state: none for worked (green), `broke` (red, with a cross), `skipped` (grey, dashed and struck through), or `warned` (green, with a yellow warning sign). A lane's tag and border take its result's colour.
 - A lane has one `.callout`, inside the stop it is about. It names the example and says what happened to it there, and the build moves it above the track, pointing at that stop.
+- Give a state only to stops whose change the reader can see in both lanes. When the change also fixes a stop the Before lane never reaches, leave that stop plain and say so in the `.foot`.
 - A lane ends with one `.result`: what the reader gets, bold first, then one plain sentence.
 - `.note` is a yellow dashed caveat or open question, and `.foot` a small grey line for scope or proof under the lanes.
 
@@ -86,7 +87,7 @@ A scene is an HTML fragment: one `.infographic` block. Each lane is a `section` 
 </div>
 ```
 
-- Steps number and colour themselves, and arrows appear between them. On a phone the steps stack with arrows pointing down. One idea per step, usually 3–4 and at most 5; split anything longer into two infographics.
+- Steps number and colour themselves, and arrows appear between them. On a phone the steps stack with arrows pointing down. One idea per step, usually 3–4 and at most 5; cut anything longer to the steps the reader needs.
 - Step titles are about 2–5 words; the `<p>` carries the detail in one plain sentence.
 - `.new` is a badge for a step this change adds. `.note` also works under the flow. `.later` is a dashed strip of what isn't built yet.
 - Each step shows one icon, or two side by side. Put `<i data-icon="arrow"></i>` between two icons for "this becomes that".
