@@ -18,8 +18,11 @@ development tools.
 
 The pre-commit hook scans staged changes for secrets with Gitleaks and runs the
 checks. Woodpecker runs the same locked validation and tests on pull requests and
-main pushes, not secret scanning. Its pinned container matches the Python and uv
-versions in `.mise.toml`; update both together when changing those versions.
+main pushes, not secret scanning. Its pinned container must have the uv version
+and the Python minor version in `.mise.toml`, and the validate step fails when
+either differs. Update both together when changing those versions. The
+container's Python patch version comes from the image build and can trail
+`.mise.toml` until a uv release ships an image with the newer Python.
 Mission Control manages this repository's disabled GitHub Actions permission.
 
 ## Author a skill
