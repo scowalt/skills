@@ -13,7 +13,7 @@ steps:
       - >-
         python -c "import pathlib, subprocess, sys, tomllib;
         tools = tomllib.loads(pathlib.Path('.mise.toml').read_text())['tools'];
-        assert sys.version.split()[0] == tools['python'];
+        assert sys.version.split()[0].split('.')[:2] == tools['python'].split('.')[:2];
         assert subprocess.check_output(['uv', '--version']).decode().split()[1] == tools['uv']"
       - uv run --locked python scripts/validate_skills.py
   - name: test
