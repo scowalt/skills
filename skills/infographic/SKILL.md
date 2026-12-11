@@ -18,7 +18,7 @@ This skill supplies the page style, the icons, a build step and a check. You cho
 
 ## Steps
 
-1. **Scene.** Write `<dir>/<name>.scene.html`: an HTML fragment holding one `<div class="infographic">` block. Lay it out however suits the subject. [references/parts.md](references/parts.md) lists the ready-made parts and the icons, and [assets/](assets/) holds two example scenes. You can add your own markup, `<style>` and inline SVG.
+1. **Scene.** Write `<dir>/<name>.scene.html`: an HTML fragment holding one `<div class="infographic">` block. Lay it out however suits the subject. [references/parts.md](references/parts.md) lists the ready-made parts and the icons, and [assets/flow.scene.html](assets/flow.scene.html) is an example scene. You can add your own markup, `<style>` and inline SVG.
 2. **Build.** `python3 <skill>/scripts/build.py <dir>/<name>.scene.html` writes `<name>.html`, one self-contained page.
 3. **Check.** `timeout 580 python3 <skill>/scripts/check.py <dir>/<name>.html` lists layout problems at desktop and phone width, such as overflowing or overlapping words, unknown icons and text under 11px. It also saves screenshots and `<dir>/<name>.png`. Outside bb, if Playwright isn't installed, run it with `uv run --no-project --with playwright python` instead. Fix what it lists, look at the screenshots, and repeat until it is clean and reads well. Leave the `previewDirective` line it prints out of your reply: that browser closes when the check ends.
 4. **Show.** In a bb thread, put `::inline-vis{source="thread-storage" file="reports/<name>.html"}` in the reply. Elsewhere, give the path, and open it with `open` or `xdg-open` when the agent runs on the user's machine.

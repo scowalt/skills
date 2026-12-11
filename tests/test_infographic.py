@@ -14,7 +14,6 @@ from scripts.validate_skills import ROOT
 
 SKILL = ROOT / "skills" / "infographic"
 FLOW = (SKILL / "assets" / "flow.scene.html").read_text()
-COMPARE = (SKILL / "assets" / "compare.scene.html").read_text()
 HAS_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
 # Git hooks set GIT_DIR and friends, which would point git in the tests at this repository.
 GIT_FREE_ENV = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
@@ -116,17 +115,8 @@ class CheckTests(InfographicTestCase):
         self.assertTrue((self.root / "flow.png").read_bytes().startswith(b"\x89PNG"))
 
     @unittest.skipUnless(HAS_PLAYWRIGHT, "needs Playwright: uv run --locked --with playwright python -m unittest")
-    def test_compare_example_passes_in_playwright(self):
-        run("build.py", self.write_scene(COMPARE))
-        result = self.check_outside_bb()
-        if "couldn't start" in result.stderr:
-            self.skipTest(result.stderr)
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("No problems found", result.stdout)
-
-    @unittest.skipUnless(HAS_PLAYWRIGHT, "needs Playwright: uv run --locked --with playwright python -m unittest")
     def test_tall_page_is_shot_whole_at_phone_width(self):
-        run("build.py", self.write_scene(COMPARE.replace("</h2>", "</h2>" + "<p>Line</p>" * 40)))
+        run("build.py", self.write_scene(FLOW.replace("</h2>", "</h2>" + "<p>Line</p>" * 40)))
         result = self.check_outside_bb()
         if "couldn't start" in result.stderr:
             self.skipTest(result.stderr)
@@ -140,10 +130,7 @@ class CheckTests(InfographicTestCase):
             '<div class="infographic"><style>.axis span{position:absolute;top:0}</style>'
             '<div class="axis" style="position:relative;height:30px"><span>Monday morning</span><span style="left:30px">Tuesday</span></div>'
             '<svg class="pic" viewBox="0 0 600 100" aria-label="A wide chart"><text x="10" y="50">Tiny words</text></svg>'
-            '<section class="lane before"><h3>Lane</h3><ol class="track">'
-            '<li class="stop broken"><i data-icon="box"></i><h4>One</h4><p class="callout">a</p></li>'
-            '<li class="stop"><i data-icon="box"></i><h4>Two</h4><p class="callout">b</p></li>'
-            '</ol></section></div>'
+            '</div>'
         ))
         result = self.check_outside_bb()
         if "couldn't start" in result.stderr:
@@ -151,8 +138,6 @@ class CheckTests(InfographicTestCase):
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn('at 710px, "Monday morning" overlaps "Tuesday"', result.stdout)
         self.assertIn('A wide chart: "Tiny words" shows at 3.0px', result.stdout)
-        self.assertIn('stop "One" has class "broken"', result.stdout)
-        self.assertIn('lane "Lane" has more than one callout', result.stdout)
 
     @unittest.skipUnless(HAS_PLAYWRIGHT, "needs Playwright: uv run --locked --with playwright python -m unittest")
     def test_unknown_icons_and_crowded_steps_are_listed(self):
@@ -234,10 +219,10 @@ class GitHubAttachTests(AttachTestCase):
             "Intro.\n\n<!-- infographic:old-name -->\n![old-name](https://github.com/user-attachments/assets/1)\n<!-- /infographic:old-name -->\n"
             "Middle.\n<!-- infographic:other -->\n![other](https://github.com/user-attachments/assets/2)\n<!-- /infographic:other -->\nEnd."
         )
-        chosen = self.root / "lanes.png"
+        chosen = self.root / "chosen.png"
         chosen.write_bytes(b"\x89PNG3")
         self.assertEqual(0, self.attach_to(earlier, chosen).returncode)
-        self.assertEqual(f"Intro.\n\n<!-- infographic -->\n![lanes]({chosen})\n<!-- /infographic -->\nMiddle.\nEnd.", self.calls()[-1]["stdin"])
+        self.assertEqual(f"Intro.\n\n<!-- infographic -->\n![chosen]({chosen})\n<!-- /infographic -->\nMiddle.\nEnd.", self.calls()[-1]["stdin"])
 
     def test_explicit_pull_request_is_passed_to_gh(self):
         self.attach_to("", None, self.URL)
@@ -346,12 +331,12 @@ class GiteaAttachTests(AttachTestCase):
 
     def test_an_infographic_with_another_name_replaces_the_earlier_one_and_its_attachment(self):
         self.attach()
-        chosen = self.root / "lanes.png"
+        chosen = self.root / "chosen.png"
         chosen.write_bytes(b"\x89PNG3")
         self.assertEqual(0, self.attach(chosen).returncode)
         [asset] = self.state["assets"]
-        self.assertIn(b'filename="lanes.png"', asset["upload"])
-        self.assertEqual(f"What changed.\n\n<!-- infographic -->\n![lanes]({asset['browser_download_url']})\n<!-- /infographic -->\n", self.pull["body"])
+        self.assertIn(b'filename="chosen.png"', asset["upload"])
+        self.assertEqual(f"What changed.\n\n<!-- infographic -->\n![chosen]({asset['browser_download_url']})\n<!-- /infographic -->\n", self.pull["body"])
 
     def test_pull_request_can_be_given_by_url(self):
         self.git("-C", self.repo, "checkout", "-q", "-b", "other")

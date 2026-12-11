@@ -50,62 +50,6 @@ const ICONS = {
   arrow: '<path d="M8 32h46M42 20l12 12-12 12"/>',
 };
 
-const STATES = ["ok", "broke", "skipped", "warned"];
-
-// Puts each lane's callout just above the track, centred on its stop but inside the lane.
-function placeCallouts(root) {
-  for (const callout of root.querySelectorAll(".lane > .callout")) {
-    const stop = callout.infographicStop;
-    const track = stop.parentElement.getBoundingClientRect();
-    const dot = stop.querySelector(".dot .icon").getBoundingClientRect();
-    const centre = dot.left + dot.width / 2 - track.left;
-    const left = Math.max(0, Math.min(centre - callout.offsetWidth / 2, track.width - callout.offsetWidth));
-    callout.style.left = `${left}px`;
-  }
-}
-
-// Wraps each stop's icon in a .dot and lifts its callout out of the track. Returns what's wrong.
-function buildLanes(root) {
-  const errors = [];
-  const words = (el) => `"${el.textContent.trim().replace(/\s+/g, " ").slice(0, 40)}"`;
-  const unknownState = (el, kind, name = words(el)) => {
-    const extra = [...el.classList].filter((cls) => cls !== kind && !STATES.includes(cls));
-    if (extra.length) errors.push(`${kind} ${name} has class "${extra.join(" ")}"; a ${kind}'s state is one of: ${STATES.join(", ")}`);
-  };
-  for (const lane of root.querySelectorAll(".lane")) {
-    const name = words(lane.querySelector("h3") || lane);
-    const stops = lane.querySelectorAll(":scope > ol.track > li.stop");
-    if (!stops.length) errors.push(`lane ${name} has no stops: put <li class="stop"> items in an <ol class="track">`);
-    if (lane.querySelectorAll(".callout").length > 1) errors.push(`lane ${name} has more than one callout; keep the one that names the example`);
-    lane.querySelectorAll(":scope > .result").forEach((result) => unknownState(result, "result"));
-    for (const stop of stops) {
-      const label = words(stop.querySelector("h4") || stop);
-      unknownState(stop, "stop", label);
-      const icon = stop.querySelector(":scope > svg.icon");
-      if (!icon) {
-        errors.push(`stop ${label} has no icon: start it with <i data-icon="...">`);
-        continue;
-      }
-      const dot = document.createElement("span");
-      dot.className = "dot";
-      icon.replaceWith(dot);
-      dot.append(icon);
-      const callout = stop.querySelector(".callout");
-      if (callout) {
-        callout.classList.add(...STATES.filter((state) => stop.classList.contains(state)));
-        callout.infographicStop = stop;
-        stop.classList.add("pointed");
-        stop.parentElement.before(callout);
-      }
-    }
-  }
-  if (root.querySelector(".lane")) {
-    placeCallouts(root);
-    new ResizeObserver(() => placeCallouts(root)).observe(root.querySelector(".infographic") || root.body);
-  }
-  return errors;
-}
-
 const infographic = {
   icons: ICONS,
   render(root = document) {
@@ -123,7 +67,6 @@ const infographic = {
     if (!root.querySelector(".infographic")) errors.push('the page has no <div class="infographic"> block');
     for (const flow of root.querySelectorAll(".flow"))
       if (!flow.querySelector(":scope > .step")) errors.push('a flow has no steps: put <li class="step"> items in the <ol class="flow">');
-    errors.push(...buildLanes(root));
     return { errors };
   },
 };

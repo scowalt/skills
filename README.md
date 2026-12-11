@@ -5,7 +5,7 @@ open [Agent Skills format](https://agentskills.io/specification).
 
 | Skill | What it does |
 | --- | --- |
-| [infographic](skills/infographic/SKILL.md) | Shows what a pull request does as Before and After lanes, or how something works as a step flow of flat icons, in one self-contained HTML page, and attaches it to the pull request. |
+| [infographic](skills/infographic/SKILL.md) | Shows what a pull request does or how something works with flat icons in one self-contained HTML page, and attaches it to the pull request. |
 
 The example in `templates/` is an authoring template, not something installed
 into your agent.
