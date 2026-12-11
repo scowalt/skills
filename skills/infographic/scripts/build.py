@@ -3,8 +3,8 @@
 
 Usage: build.py SCENE [OUT]
 
-SCENE is an HTML fragment: one .infographic block, holding Before and After lanes,
-a flow of steps, or markup of its own with a <style> element.
+SCENE is an HTML fragment: one .infographic block, holding a flow of steps or
+markup of its own with a <style> element.
 OUT defaults to SCENE with ".scene.html" replaced by ".html". Prints OUT.
 """
 
