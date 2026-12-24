@@ -8,7 +8,7 @@ labels:
 
 steps:
   - name: validate
-    image: docker.io/astral/uv:0.13.14-python3.15-trixie@sha256:34c18db09422e76ae92ed206b717c5f8de5e497df6f2f12048ee11264d615625
+    image: docker.io/astral/uv:0.13.17-python3.15-trixie@sha256:4628d5c9616d2ca06dd3431405ed9c4b435f087f2dacf1a8bd9c56eac270ab0b
     commands:
       - >-
         python -c "import pathlib, subprocess, sys, tomllib;
@@ -17,6 +17,6 @@ steps:
         assert subprocess.check_output(['uv', '--version']).decode().split()[1] == tools['uv']"
       - uv run --locked python scripts/validate_skills.py
   - name: test
-    image: docker.io/astral/uv:0.13.14-python3.15-trixie@sha256:34c18db09422e76ae92ed206b717c5f8de5e497df6f2f12048ee11264d615625
+    image: docker.io/astral/uv:0.13.17-python3.15-trixie@sha256:4628d5c9616d2ca06dd3431405ed9c4b435f087f2dacf1a8bd9c56eac270ab0b
     commands:
       - uv run --locked python -m unittest discover -s tests -v
