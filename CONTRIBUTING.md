@@ -20,9 +20,13 @@ The pre-commit hook scans staged changes for secrets with Gitleaks and runs the
 checks. Woodpecker runs the same locked validation and tests on pull requests and
 main pushes, not secret scanning. Its pinned container must have the uv version
 and the Python minor version in `.mise.toml`, and the validate step fails when
-either differs. Update both together when changing those versions. The
-container's Python patch version comes from the image build and can trail
-`.mise.toml` until a uv release ships an image with the newer Python.
+either differs. Update both together when changing those versions. Renovate
+does so in one pull request. Keep the container on Docker Hub
+(`docker.io/astral/uv`). Renovate waits seven days after each release, and only
+Docker Hub tells it when an image tag was published, so it never updates the
+same image from `ghcr.io`. The container's Python patch version comes from the
+image build and can trail `.mise.toml` until a uv release ships an image with
+the newer Python.
 Mission Control manages this repository's disabled GitHub Actions permission.
 
 ## Author a skill
